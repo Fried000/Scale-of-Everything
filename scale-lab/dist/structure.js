@@ -1,5 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
 import { Group, dot, halo, loop, tau } from './lab-kit.js';
+import { lightPoints, micro } from './visuals.js';
 
 export const structureNotes = [
   '',
@@ -58,13 +59,14 @@ function moleculeCell(group) {
     return [[x, y, z], [x + Math.cos(a) * .09, y + Math.sin(a) * .09, z + .018],
       [x - Math.sin(a) * .084, y + Math.cos(a) * .084, z - .03]];
   });
-  populate(group, atoms, new THREE.IcosahedronGeometry(1, 1), .062, [0x5ad7ac, 0x9be9cf, 0xf4be86]);
+  lightPoints(group, atoms.map(([x, y, z], index) => [x, y, z,
+    [micro.cyan, micro.aqua, micro.lime][index % 3], .092 + random() * .09]));
   const nucleus = shell(85, .61, .59, .59).map(([x, y, z]) => [x - .34, y + .13, z + .31]);
-  populate(group, nucleus, new THREE.IcosahedronGeometry(1, 1), .079, [0xb190ec, 0xc19de5, 0x84b0da]);
-  loop(group, 0x70dab1, 2.22, 1.63, .4);
+  lightPoints(group, nucleus.map(([x, y, z]) => [x, y, z, micro.pink, .19]));
+  loop(group, micro.lime, 2.22, 1.63, .28);
 }
 
-function cellularHuman(group) {
+export function humanCellLocations() {
   const random = seeded(534);
   const zones = [
     [0,1.6,0,.35,.39,.28], [0,.77,0,.49,.65,.28], [0,.15,0,.39,.39,.25],
@@ -84,9 +86,14 @@ function cellularHuman(group) {
       locations.push([cx + x * depth, cy + y * depth, cz + z * depth]);
     });
   }
-  populate(group, locations, new THREE.DodecahedronGeometry(1), .065, [0x66bc9d,0x9bdcaa,0x82bdbb,0x407f74,0xe5a274]);
+  return locations;
+}
+
+function cellularHuman(group) {
+  const locations = humanCellLocations();
+  populate(group, locations, new THREE.DodecahedronGeometry(1), .065, [micro.cyan, micro.aqua, 0x357ea8, 0x139974, micro.lime]);
   const nuclei = locations.map(([x,y,z]) => [x + .018, y + .013, z + .041]);
-  populate(group, nuclei, new THREE.IcosahedronGeometry(1), .027, [0xd1eed9,0xa5e4b7,0xf1cf9e]);
+  lightPoints(group, nuclei.map(([x, y, z], i) => [x, y, z, i % 8 ? micro.lime : micro.pink, .09]));
 }
 
 function livingEarth(group) {

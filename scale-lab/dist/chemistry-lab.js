@@ -1,5 +1,5 @@
 import { GridHelper } from './vendor/three.module.min.js';
-import { Group, clamp, dot, label, segment } from './lab-kit.js';
+import { Group, clamp, dot, halo, label, segment } from './lab-kit.js';
 import { atomLab } from './matter-labs.js';
 import { atomLimit, availableSlots, bondBetween, bySymbol, connectedBonds, examples, recognizedMolecules } from './chemistry-model.js';
 
@@ -163,6 +163,7 @@ export function chemistryLab() {
       if (find(id)) continue;
       removeVisual(view.sphere);
       removeVisual(view.caption);
+      removeVisual(view.glow);
       atomViews.delete(id);
     }
     for (const atom of atoms) {
@@ -172,16 +173,20 @@ export function chemistryLab() {
         sphere.userData.atomId = atom.id;
         const caption = label(bench, atomName(atom), 0, 0, '#f1fff8');
         caption.scale.multiplyScalar(1.18);
-        atomViews.set(atom.id, { sphere, caption });
+        const glow = halo(bench, element.color ?? 0x9faeaf, (element.radius ?? .24) * 5, .51);
+        atomViews.set(atom.id, { sphere, caption, glow });
       }
-      const { sphere, caption } = atomViews.get(atom.id);
+      const { sphere, caption, glow } = atomViews.get(atom.id);
       const { x, y } = atomPosition(atom);
       sphere.position.set(x, y, 0);
       caption.position.set(x, y - .39, .33);
+      glow.position.set(x, y, -.16);
       const needsAttention = highlighted.includes(atom.id);
       const guided = move?.pair?.includes(atom.id);
       sphere.material.emissive.setHex(needsAttention ? 0xffa348 : guided ? 0x52ffb6 : selected === atom.id ? 0x6cbaff : element.color ?? 0x9faeaf);
-      sphere.material.emissiveIntensity = needsAttention ? .96 : guided || selected === atom.id ? .58 : .24;
+      sphere.material.emissiveIntensity = needsAttention ? 1.12 : guided || selected === atom.id ? .77 : .55;
+      glow.material.color.copy(sphere.material.emissive);
+      glow.material.opacity = needsAttention ? .88 : guided || selected === atom.id ? .65 : .43;
       sphere.scale.setScalar((element.radius ?? .24) * (needsAttention || guided || selected === atom.id ? 1.14 : 1));
     }
 

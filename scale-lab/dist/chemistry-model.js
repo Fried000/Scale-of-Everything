@@ -12,10 +12,10 @@ const periods = [
   '.. Actinium Thorium Protactinium Uranium Neptunium Plutonium Americium Curium Berkelium Californium Einsteinium Fermium Mendelevium Nobelium Lawrencium',
 ];
 const bonding = {
-  H: { slots: 1, color: 0xe4efff, radius: .20 },
-  C: { slots: 4, color: 0x758892, radius: .30 },
-  N: { slots: 3, color: 0x718eff, radius: .28 },
-  O: { slots: 2, color: 0xff8178, radius: .28 },
+  H: { slots: 1, color: 0x8df7ff, radius: .20 },
+  C: { slots: 4, color: 0x33d4a6, radius: .30 },
+  N: { slots: 3, color: 0x726bff, radius: .28 },
+  O: { slots: 2, color: 0xff4abe, radius: .28 },
 };
 const atomicStarts = [1, 3, 11, 19, 37, 55, 87, 57, 89];
 

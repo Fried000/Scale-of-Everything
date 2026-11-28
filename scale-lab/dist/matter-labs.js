@@ -13,15 +13,15 @@ const decayIsotopes = new Map([['H–3', 'He–3'], ['C–14', 'N–14']]);
 export function atomLab() {
   const group = new Group();
   const names = ['Protons', 'Neutrons', 'Electrons'];
-  const colors = [0xffa07d, 0x7eebc7, 0x9abffa];
+  const colors = [0xff38cb, 0x29e9ee, 0xc2ff48];
   const maximum = [118, 180, 130];
   const counters = [6, 6, 6];
-  const clouds = maximum.map((max, i) => dots(group, max, colors[i], i === 2 ? .091 : .146));
+  const clouds = maximum.map((max, i) => dots(group, max, colors[i], i === 2 ? .091 : .146, { emissiveIntensity: .68 }));
   const orbitals = [1.12, 1.69, 2.24].map((r) => loop(group, colors[2], r, r * .62, .36));
   orbitals[0].rotation.z = .32;
   orbitals[1].rotation.z = -.42;
   orbitals[2].rotation.z = .71;
-  halo(group, 0x48d6b0, 3, .20);
+  halo(group, 0x28eaf5, 4.1, .27);
   let kind = 0;
   let time = 0;
   let decayResult = '';

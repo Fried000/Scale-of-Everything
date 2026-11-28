@@ -71,7 +71,7 @@ let visibleModel;
 
 function updateView() {
   const stop = stops[index];
-  ui.counter.textContent = String(index + 1).padStart(2, '0') + ' / 07';
+  document.body.dataset.domain = index < 3 ? 'matter' : index === 4 ? 'solar' : 'space';
   ui.category.textContent = stop.category;
   ui['object-name'].textContent = stop.name;
   ui.size.innerHTML = '≈ ' + stop.factor + ' × 10<sup>' + exponent(stop.power) + '</sup> m';
@@ -406,7 +406,7 @@ function animate(now) {
     const workbench = inLab && Boolean(visibleModel.setParticleMode);
     const viewRotation = workbench && visibleModel.particleMode ? { x: 0, y: 0 } : rotation;
     visibleModel.group.rotation.set(viewRotation.x, viewRotation.y + (inLab ? 0 : Math.sin(motionTime * .35) * .20), 0);
-    world.frame(visibleModel.group, zoom, inLab, narrow.matches, workbench);
+    world.frame(visibleModel.group, zoom, inLab, narrow.matches, workbench, index, motionTime);
     world.render();
   }
   requestAnimationFrame(animate);

@@ -1,5 +1,6 @@
 import { Mesh, ShaderMaterial, SphereGeometry } from './vendor/three.module.min.js';
 import { earthTexture, galaxy } from './scenes.js';
+import { planetSurface, sunSurface } from './visuals.js';
 import { Gravity } from './gravity.js';
 import { Group, Vector3, button, choice, clamp, dot, fixed, halo, label, loop, nearest, radians, range, segment, tau, toggle } from './lab-kit.js';
 import { daylightHours } from './matter-labs.js';
@@ -119,10 +120,13 @@ export function orbitalLab(tracers = false) {
     Object.assign(gravity.bodies[1], { name: 'Tracer A', vx: -.07, vy: .91, mass: .001, color: orbitColors[0] });
     gravity.launch({ name: 'Tracer B', color: orbitColors[2], mass: .001, x: -1.24, y: .56, vx: -.94, vy: -1.44 });
   }
-  [1, 1.55, 2.22, 2.93].forEach(radius => loop(group, 0x77b7a8, radius, radius, tracers ? .13 : .22));
-  const arrow = segment(group, 0xb4fbd6, .88, 5);
-  const activeRing = loop(group, 0xb8ffdc, .23, .23, .7);
-  const centerHalo = halo(group, tracers ? 0xeac3f9 : 0xfac477, tracers ? 2.0 : 1.5, .65);
+  [1, 1.55, 2.22, 2.93].forEach((radius, i) => {
+    loop(group, tracers ? 0x9294e7 : 0xedaa73, radius, radius, tracers ? .17 : .32 - i * .05);
+  });
+  const arrow = segment(group, tracers ? 0xb4dbff : 0xffe3bc, .90, 5);
+  const activeRing = loop(group, tracers ? 0xc0deff : 0xffdfb7, .23, .23, .76);
+  const centerHalo = halo(group, tracers ? 0xeac3f9 : 0xffa342, tracers ? 2.2 : 3.2, .72);
+  const corona = tracers ? null : halo(group, 0xffd492, 1.35, .81);
   const slots = new Map();
   let selected = gravity.bodies[1];
   let nextSpeed = tracers ? 1.40 : .8;
@@ -133,14 +137,23 @@ export function orbitalLab(tracers = false) {
 
   function bind(body) {
     const sphere = dot(group, body.color, 1, { emissiveIntensity: .66 });
+    if (!tracers) {
+      sphere.material.dispose();
+      sphere.material = body === gravity.bodies[0] ? sunSurface() : planetSurface(body.color);
+    }
+    const glow = body === gravity.bodies[0] ? null : halo(group, body.color, .48, .55);
     const history = [];
-    const trail = segment(group, body.color, .76, TRAIL_POINTS);
-    slots.set(body, { sphere, trail, history });
+    const trail = segment(group, body.color, .88, TRAIL_POINTS);
+    slots.set(body, { sphere, trail, glow, history });
   }
 
   function clearSlot(body) {
-    const {sphere, trail} = slots.get(body);
+    const {sphere, trail, glow} = slots.get(body);
     group.remove(sphere, trail.line);
+    if (glow) {
+      group.remove(glow);
+      glow.material.dispose();
+    }
     sphere.material.dispose();
     trail.line.material.dispose();
     trail.line.geometry.dispose();
@@ -235,13 +248,21 @@ export function orbitalLab(tracers = false) {
     },
     draw() {
       for (const body of slots.keys()) if (!gravity.bodies.includes(body)) clearSlot(body);
+      const star = gravity.bodies[0];
       const sample = gravity.elapsed - sampled > .065;
       gravity.bodies.forEach((body, i) => {
         if (!slots.has(body)) bind(body);
-        const { sphere, trail, history } = slots.get(body);
+        const { sphere, trail, glow, history } = slots.get(body);
         const r = tracers ? (i ? .084 : .2) : gravity.bodyRadius(body);
         sphere.position.set(body.x, body.y, .05);
         sphere.scale.setScalar(r);
+        if (glow) {
+          glow.position.set(body.x, body.y, -.14);
+          glow.scale.set(r * 6, r * 6, 1);
+          sphere.material.uniforms?.light.value.set(star.x - body.x, star.y - body.y, .19);
+        } else if (!tracers) {
+          sphere.rotation.y = gravity.elapsed * .13;
+        }
         trail.line.visible = showTrails;
         if (sample) {
           history.push([body.x, body.y, .02]);
@@ -250,7 +271,8 @@ export function orbitalLab(tracers = false) {
         }
       });
       if (sample) sampled = gravity.elapsed;
-      centerHalo.position.set(gravity.bodies[0].x, gravity.bodies[0].y, -.08);
+      centerHalo.position.set(star.x, star.y, -.40);
+      corona?.position.set(star.x, star.y, -.17);
       activeRing.position.set(selected.x, selected.y, .1);
       activeRing.scale.setScalar(tracers ? .68 : Math.max(.63, gravity.bodyRadius(selected) * 5.3));
     },

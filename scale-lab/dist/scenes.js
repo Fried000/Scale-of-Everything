@@ -1,10 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
+import { TAU, lightPoints, micro, particleField, planetSurface, pointViewport, randomSeed, starField, sunSurface } from './visuals.js';
+import { humanCellLocations } from './structure.js';
 
-const TAU = Math.PI * 2;
-const randomSeed = (seed) => () => {
-  seed = (1664525 * seed + 1013904223) >>> 0;
-  return seed / 4294967296;
-};
 const sphereGeometry = new THREE.SphereGeometry(1, 40, 28);
 const particle = document.createElement('canvas');
 particle.width = particle.height = 64;
@@ -63,40 +60,49 @@ function points(group, positions, colors, size, opacity = 1) {
 
 function atom(group) {
   const random = randomSeed(131);
-  glow(group, 0x44d9a5, 3.6, 0, 0, -.25, .28);
-  for (let i = 0; i < 16; i++) {
+  glow(group, micro.pink, 2.5, 0, 0, -.23, .33);
+  glow(group, micro.cyan, 5.4, 0, 0, -.85, .16);
+  const nucleus = [];
+  for (let i = 0; i < 126; i++) {
     const a = i * 2.4;
-    const y = (i / 15 - .5) * .63;
-    const r = Math.sqrt(.15 - y * y) * (.65 + random() * .35);
-    const color = i % 3 === 0 ? 0xfad297 : i % 2 ? 0x7aebbb : 0x3e9e86;
-    sphere(group, .135 + random() * .045, color, r * Math.cos(a), y, r * Math.sin(a), {emissive: color, emissiveIntensity: .17});
+    const y = (i / 125 - .5) * .78;
+    const r = Math.sqrt(Math.max(0, .16 - y * y)) * (.52 + random() * .55);
+    nucleus.push([r * Math.cos(a), y, r * Math.sin(a), i % 6 ? micro.pink : 0xffb1fc, .055 + random() * .11]);
   }
+  lightPoints(group, nucleus);
   const electrons = [];
   for (let i = 0; i < 3; i++) {
     const orbital = new THREE.Group();
-    orbital.rotation.set(.61 - i * .59, i * .49 - .45, i * Math.PI / 3 - .24);
+    orbital.rotation.set(.56 - i * .55, i * .46 - .42, i * Math.PI / 3 - .23);
     group.add(orbital);
-    ring(orbital, 2.35, .88, 0x75dcb6, .79);
-    ring(orbital, 2.41, .93, 0x4b9178, .27);
+    const orbitDots = [];
+    for (let j = 0; j < 81; j++) {
+      const a = j * TAU / 81 + i * .22;
+      const spread = .94 + random() * .13;
+      orbitDots.push([Math.cos(a) * 2.35 * spread, Math.sin(a) * .89 * spread, (random() - .5) * .15,
+        j % 13 === 0 ? micro.lime : i === 1 ? micro.aqua : micro.cyan, .042 + random() * .10, .37 + random() * .63]);
+    }
+    lightPoints(orbital, orbitDots);
     const electron = new THREE.Group();
     orbital.add(electron);
-    const color = [0xafefca, 0x77eec3, 0xf5d7a0][i];
-    sphere(electron, .1, color, 0, 0, 0, { emissive: color, emissiveIntensity: 1.2 });
-    glow(electron, color, .75);
+    const color = i === 1 ? micro.cyan : micro.lime;
+    lightPoints(electron, Array.from({length: 8}, (_, j) => {
+      const angle = j * TAU / 8;
+      return [Math.cos(angle) * .105, Math.sin(angle) * .105, (random() - .5) * .12, color, .14 + random() * .06];
+    }));
+    glow(electron, color, .96, 0, 0, -.10, .54);
     electrons.push(electron);
   }
-  const locations = [];
-  const colors = [];
-  for (let i = 0; i < 700; i++) {
+  const cloud = [];
+  for (let i = 0; i < 515; i++) {
     const a = random() * TAU;
     const y = random() * 2 - 1;
-    const r = .47 + random() ** 2.5 * 1.86;
+    const r = .44 + random() ** 2.1 * 1.82;
     const planar = Math.sqrt(1 - y * y) * r;
-    locations.push(planar * Math.cos(a), y * r, planar * Math.sin(a));
-    const power = .23 + random() * .36;
-    colors.push(.14 * power, power, .61 * power);
+    cloud.push([planar * Math.cos(a), y * r, planar * Math.sin(a), i % 11 ? micro.cyan : micro.lime,
+      .018 + random() * .045, .12 + random() * .64]);
   }
-  points(group, locations, colors, .07, .85);
+  lightPoints(group, cloud, .80);
   return (t) => electrons.forEach((electron, i) => {
     const angle = t * (.38 + .17 * i) + [2.0, 4.6, .32][i];
     electron.position.set(2.35 * Math.cos(angle), .88 * Math.sin(angle), 0);
@@ -104,51 +110,48 @@ function atom(group) {
 }
 
 function cell(group) {
-  sphere(group, 1.8, 0x50d8b4, 0, 0, 0, { transparent: true, opacity: .2, depthWrite: false, side: THREE.DoubleSide })
-    .scale.set(2, 1.58, 1.25);
-  sphere(group, .67, 0xb482e8, -.35, .12, .28, { emissive: 0x6a3294, emissiveIntensity: .35 });
-  sphere(group, .25, 0xf1b0ed, -.58, .19, .74);
   const random = randomSeed(315);
-  for (let i = 0; i < 17; i++) {
-    const angle = i * 2.4;
-    const radius = .84 + random() * .66;
-    const organelle = sphere(group, 1, i % 3 ? 0x5acfa5 : 0xf5a572,
-      Math.cos(angle) * radius, Math.sin(angle) * radius * .77, (random() - .5) * 1.45);
-    organelle.scale.set(.18 + random() * .23, .1, .11);
-    organelle.rotation.z = angle + .5;
+  const samples = [];
+  for (let i = 0; i < 840; i++) {
+    const h = 1 - 2 * (i + .5) / 840;
+    const a = i * 2.399963;
+    const r = Math.sqrt(1 - h * h) * (.96 + random() * .07);
+    samples.push([2.05 * r * Math.cos(a), 1.52 * h, 1.13 * r * Math.sin(a),
+      i % 8 ? micro.lime : micro.aqua, .047 + random() * .078, .33 + random() * .65]);
   }
-  ring(group, 2.01, 1.58, 0x9ff1d3, .68);
-  glow(group, 0x66dfa9, 4.9, 0, 0, -.8, .26);
+  for (let i = 0; i < 325; i++) {
+    const h = random() * 2 - 1;
+    const a = random() * TAU;
+    const r = Math.cbrt(random()) * .76;
+    samples.push([-.38 + r * Math.cos(a) * Math.sqrt(1 - h * h), .18 + h * r,
+      .26 + r * Math.sin(a) * Math.sqrt(1 - h * h), i % 8 ? micro.cyan : 0x91faff, .052 + random() * .085]);
+  }
+  for (let i = 0; i < 66; i++) {
+    samples.push([-.38 + (random() - .5) * .43, .18 + (random() - .5) * .43, .91 + (random() - .5) * .37,
+      micro.pink, .083 + random() * .10]);
+  }
+  for (let i = 0; i < 14; i++) {
+    const angle = i * 2.4;
+    const radius = .91 + random() * .68;
+    for (let j = 0; j < 18; j++) {
+      const a = j * TAU / 18;
+      samples.push([Math.cos(angle) * radius + Math.cos(a) * .19, Math.sin(angle) * radius * .73 + Math.sin(a) * .095,
+        Math.sin(i * 11.13) * .61 + Math.sin(a) * .12, i % 4 ? micro.aqua : micro.pink, .04 + random() * .08]);
+    }
+  }
+  lightPoints(group, samples);
+  glow(group, micro.lime, 5.45, 0, 0, -1.12, .20);
+  glow(group, micro.cyan, 2.7, -.35, .18, -.33, .29);
 }
 
 function human(group) {
-  const skin = 0xe4aa7f;
-  const shirt = 0x56ae97;
-  const trousers = 0x406f92;
-  const joint = (a, b, radius, color) => {
-    const start = new THREE.Vector3(...a);
-    const end = new THREE.Vector3(...b);
-    const segment = new THREE.Mesh(new THREE.CapsuleGeometry(radius, start.distanceTo(end), 8, 16),
-      new THREE.MeshStandardMaterial({ color, roughness: .7 }));
-    segment.position.copy(start).lerp(end, .5);
-    segment.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), end.sub(start).normalize());
-    group.add(segment);
-  };
-  sphere(group, .31, skin, 0, 1.5, 0).scale.set(.29, .35, .285);
-  sphere(group, .28, 0x3f3530, 0, 1.65, -.045).scale.set(.285, .23, .264);
-  joint([0, 1.09, 0], [0, 1.25, 0], .11, skin);
-  sphere(group, 1, shirt, 0, .63, 0).scale.set(.47, .63, .28);
-  sphere(group, 1, trousers, 0, .02, 0).scale.set(.39, .27, .24);
-  for (const side of [-1, 1]) {
-    const elbow = [side * .65, .38, -.02];
-    joint([side * .36, .98, 0], elbow, .116, shirt);
-    joint(elbow, [side * .82, -.12, .09], .088, skin);
-    const knee = [side * .23, -.73, .03];
-    joint([side * .19, .01, 0], knee, .15, trousers);
-    joint(knee, [side * .25, -1.49, -.03], .115, trousers);
-    sphere(group, 1, 0x9dc5ac, side * .25, -1.55, .08).scale.set(.14, .1, .24);
-  }
-  glow(group, 0x81e3ba, 4.9, 0, 0, -.8, .17);
+  const random = randomSeed(534);
+  const outline = humanCellLocations().map(([x, y, z], i) => [
+    x, y, z, i % 17 === 0 ? micro.lime : i % 8 === 0 ? micro.pink : y > .5 ? micro.cyan : micro.aqua,
+    .045 + random() * .068, .55 + random() * .45,
+  ]);
+  lightPoints(group, outline);
+  glow(group, micro.cyan, 4.9, 0, .18, -.8, .23);
 }
 
 const continents = [
@@ -216,30 +219,55 @@ function earth(group) {
 
 function solar(group) {
   const orbital = new THREE.Group();
-  orbital.rotation.set(.83, -.14, -.29);
+  orbital.rotation.set(1.03, -.10, -.21);
   group.add(orbital);
-  sphere(orbital, .37, 0xffd88d, 0, 0, 0, { emissive: 0xffab49, emissiveIntensity: 1.2 });
-  glow(orbital, 0xffba62, 2.3);
-  const colors = [0xc3b1a0, 0xe6c48a, 0x78c6de, 0xe98064, 0xcfad8c, 0xe6c79b, 0x91dfdb, 0x7b9be6];
+  const sun = new THREE.Mesh(sphereGeometry, sunSurface());
+  sun.scale.setScalar(.56);
+  orbital.add(sun);
+  glow(group, 0xff872e, 5.9, 0, 0, -1.12, .46);
+  glow(group, 0xffbc65, 3.55, 0, 0, -.73, .61);
+  glow(group, 0xffde9a, 1.83, 0, 0, -.16, .57);
+  const colors = [0xb8a99a, 0xffcf89, 0x4ebcf3, 0xfe7651, 0xedbd88, 0xe9c995, 0x85dcf1, 0x506ef9];
+  const radii = [.86, 1.10, 1.35, 1.61, 2.02, 2.38, 2.77, 3.18];
+  const random = randomSeed(712);
+  const grains = [];
+  for (let i = 0; i < 950; i++) {
+    const a = random() * TAU;
+    const radius = (i % 4 ? 1.78 : 3.18) + (random() - .5) * (i % 4 ? .28 : .53);
+    grains.push([Math.cos(a) * radius, Math.sin(a) * radius, (random() - .5) * .16,
+      i % 3 ? 0xdfb693 : 0xb6d4ff, .014 + random() ** 3 * .052, .18 + random() * .57]);
+  }
+  lightPoints(orbital, grains, .70);
   const planets = colors.map((color, i) => {
-    const radius = .63 + i * .255;
-    ring(orbital, radius, radius, 0xb4dbc4, .28);
+    const radius = radii[i];
+    ring(orbital, radius, radius, i < 5 ? 0xf5bd83 : 0xb8a2a8, .54 - i * .035);
+    ring(orbital, radius + .018, radius + .018, 0xd6935d, .14);
     const planet = new THREE.Group();
     orbital.add(planet);
-    sphere(planet, [.055,.075,.09,.064,.18,.14,.105,.105][i], color, 0, 0, 0,
-      {emissive: color, emissiveIntensity: .2});
+    const surface = planetSurface(color, i >= 4);
+    const mesh = new THREE.Mesh(sphereGeometry, surface);
+    mesh.scale.setScalar([.063,.092,.11,.08,.208,.166,.120,.116][i]);
+    planet.add(mesh);
+    glow(planet, color, i < 4 ? .30 : .54, 0, 0, -.16, .30);
     if (i === 5) {
       const rings = new THREE.Group();
-      rings.rotation.x = .65;
+      rings.rotation.set(-.28, .15, 0);
       planet.add(rings);
-      for (let j = 0; j < 5; j++) ring(rings, .19 + .012 * j, .19 + .012 * j, 0xdac699, .5);
+      for (let j = 0; j < 8; j++) ring(rings, .219 + .014 * j, .219 + .014 * j, 0xffd2a5, .63 - .047 * j);
     }
-    return { planet, radius };
+    return { planet, radius, surface, mesh };
   });
-  return (t) => planets.forEach(({ planet, radius }, i) => {
-    const angle = i * 2.35 + t * .39 / radius ** 1.4;
-    planet.position.set(radius * Math.cos(angle), radius * Math.sin(angle), 0);
-  });
+  const orientation = new THREE.Quaternion();
+  return (t) => {
+    orbital.getWorldQuaternion(orientation);
+    sun.rotation.y = t * .075;
+    planets.forEach(({ planet, radius, surface, mesh }, i) => {
+      const angle = i * 2.35 + .68 + t * .29 / radius ** 1.4;
+      planet.position.set(radius * Math.cos(angle), radius * Math.sin(angle), 0);
+      surface.uniforms.light.value.copy(planet.position).negate().applyQuaternion(orientation);
+      mesh.rotation.y = t * (.20 + i * .02);
+    });
+  };
 }
 
 export function galaxy(group) {
@@ -310,38 +338,23 @@ export function createWorld(container) {
   const key = new THREE.DirectionalLight(0xffe9c9, 2.45);
   key.position.set(-3, 5, 5);
   scene.add(key);
-  const backdrop = new THREE.Group();
-  scene.add(backdrop);
-  const random = randomSeed(1177);
-  const locations = [];
-  const colors = [];
-  for (let i = 0; i < 365; i++) {
-    locations.push((random() - .5) * 34, (random() - .5) * 14, -4 - random() * 5);
-    const value = .2 + random() * .7;
-    colors.push(value * .44, value, value * .83);
-  }
-  points(backdrop, locations, colors, .105, .8);
-  const grid = new THREE.GridHelper(26, 32, 0x458478, 0x3e736b);
-  grid.material.transparent = true;
-  grid.material.opacity = .23;
-  grid.material.depthWrite = false;
-  grid.position.set(0, -2.42, -4);
-  backdrop.add(grid);
-  for (const radius of [2.7, 3.05]) {
-    const guide = ring(backdrop, radius, radius, 0x63a794, .19);
-    guide.userData.frameGuide = true;
-  }
+  const cosmos = new THREE.Group();
+  const matter = new THREE.Group();
+  scene.add(cosmos, matter);
+  starField(cosmos);
+  const particles = particleField(matter);
   let aspect = 1;
+  const drawingSize = new THREE.Vector2();
   const resize = () => {
     const {width, height} = container.getBoundingClientRect();
     aspect = Math.max(width, 1) / Math.max(height, 1);
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
+    pointViewport.value = renderer.getDrawingBufferSize(drawingSize).y;
   };
   new ResizeObserver(resize).observe(container);
   resize();
-  const frameGuides = backdrop.children.filter(child => child.userData.frameGuide);
   return {
     scene,
     render() { renderer.render(scene, camera); },
@@ -363,18 +376,20 @@ export function createWorld(container) {
       point.atomId = raycaster.intersectObjects(targets, false)[0]?.object.userData.atomId;
       return point;
     },
-    frame(group, zoom, isLab, narrow, centered = false) {
-      const x = narrow || centered ? 0 : Math.min(2.65, aspect * (isLab ? 1.40 : 1.12));
-      const y = narrow && !isLab ? 1.32 : 0;
-      const scale = centered ? Math.min(1.24, aspect * 1.12)
-        : narrow ? Math.min(isLab ? 1.24 : .96, aspect * 1.04) : Math.min(1.15, aspect * .76);
+    frame(group, zoom, isLab, narrow, centered, stop, time) {
+      const closeUp = stop < 3;
+      matter.visible = closeUp;
+      cosmos.visible = !closeUp;
+      particles.material.uniforms.opacity.value = isLab ? .25 : .82;
+      matter.rotation.z = Math.sin(time * .12) * .044;
+      matter.position.x = Math.sin(time * .16) * .57;
+      const x = narrow || centered ? 0 : Math.min(isLab ? 2.6 : 1.45, aspect * (isLab ? 1.40 : .79));
+      const y = isLab ? 0 : narrow ? 1.39 : .36;
+      const scale = centered ? Math.min(1.27, aspect * 1.12)
+        : narrow ? Math.min(isLab ? 1.24 : 1.03, aspect * (stop === 4 ? 1.0 : 1.23))
+          : Math.min(isLab ? 1.32 : 1.50, aspect * (stop === 4 ? .96 : 1.14));
       group.position.set(x, y, 0);
       group.scale.setScalar(scale * zoom);
-      for (const guide of frameGuides) {
-        guide.visible = !isLab;
-        guide.position.set(x, y, -1.45);
-        guide.scale.setScalar(scale);
-      }
     },
   };
 }

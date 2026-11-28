@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore the building blocks of the universe and experiment in seven interactive 3D science labs.">
+  <meta name="theme-color" content="#f5f5ef">
+  <title>Scale Lab</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="top-inner">
+      <a class="brand" href="./"><span class="brand-mark" data-icon="atom"></span>Scale<span>Lab</span></a>
+      <span class="header-tag"><span data-icon="globe"></span> An interactive science sandbox</span>
+    </div>
+  </header>
+  <main>
+    <section class="intro" aria-labelledby="page-title">
+      <div><p class="eyebrow"><span></span><span id="section-label">THE SCALE EXPLORER</span></p>
+      <h1 id="page-title">The scale of <em>everything.</em></h1></div>
+      <p id="page-description">From the tiny world inside matter to the edge of the observable universe.</p>
+    </section>
+    <div class="workspace">
+      <nav class="stops" aria-label="Scale stops">
+        <h2>Scale stops</h2>
+        <div id="stops"></div>
+        <div class="side-note"><span data-icon="arrows"></span><span>Scroll or use ↑ ↓<br>to travel between stops</span></div>
+      </nav>
+      <section class="stage" aria-label="Interactive 3D scene" tabindex="0">
+        <div id="viewport" role="img" aria-label="3D atom model"></div>
+        <div class="stage-top"><span class="counter" id="counter">01 / 07</span><span class="live"><i></i><span id="scene-mode">3D VIEW</span></span></div>
+        <div class="stage-copy" id="stage-copy" aria-live="polite">
+          <p id="category">ATOMIC SCALE</p>
+          <h2 id="object-name">Atom</h2>
+          <div id="size">≈ 1 × 10<sup>−10</sup> m</div>
+          <p id="object-description">Atoms are the building blocks of ordinary matter. A tiny nucleus sits inside a much larger electron cloud.</p>
+          <button class="primary" id="open-lab"><span data-icon="flask"></span><span id="open-lab-label">Open Chemistry Workbench</span></button>
+        </div>
+        <p id="structure-caption" hidden></p>
+        <section id="lab" class="lab" aria-labelledby="lab-title" hidden>
+          <button id="back" class="back"><span data-icon="globe"></span> Back to explorer</button>
+          <div class="lab-body">
+            <h2 id="lab-title"></h2>
+            <p id="lab-instructions"></p>
+            <div id="lab-custom"></div>
+            <div id="lab-fields"></div>
+            <div id="lab-measurement-head" class="measurement-head"><span>Measurements</span><output id="lab-clock" aria-label="Simulation time" aria-live="off"></output></div>
+            <dl id="lab-metrics"></dl>
+            <div id="lab-chart"></div>
+            <div class="simulation-actions">
+              <button id="pause"><span class="pause-icon" data-icon="pause"></span><span class="play-icon" data-icon="play"></span><span>Pause</span></button>
+              <button id="step"><span data-icon="step"></span> Step</button>
+              <button id="reset"><span data-icon="reset"></span> Reset</button>
+            </div>
+            <p id="lab-simplification"></p>
+          </div>
+        </section>
+        <p id="render-error" hidden>3D rendering is unavailable. Open Scale Lab in a browser with WebGL enabled.</p>
+        <div class="stage-bottom">
+          <div class="view-tools"><span class="drag-hint"><span data-icon="drag"></span> Drag to rotate</span><button id="structure-button" aria-pressed="false" hidden><span data-icon="layers"></span> Building blocks</button></div>
+          <div id="step-controls"><button id="previous" aria-label="Previous stop"><span data-icon="up"></span></button><button id="next" aria-label="Next stop"><span data-icon="down"></span></button></div>
+        </div>
+      </section>
+    </div>
+    <section class="ruler" aria-labelledby="ruler-title">
+      <div class="ruler-head"><h2 id="ruler-title"><span data-icon="ruler"></span> Logarithmic scale</h2><span id="journey">0 powers of ten traveled</span></div>
+      <div class="ruler-track" id="ruler-track"><div id="ruler-fill"></div><div id="ruler-ticks"></div><div id="ruler-stops"></div></div>
+    </section>
+    <footer><span>SCHEMATIC MODELS · APPROXIMATE SIZES</span><span>ONE TICK = 10× IN SIZE</span></footer>
+  </main>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

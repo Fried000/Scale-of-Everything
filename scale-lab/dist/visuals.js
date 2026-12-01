@@ -116,6 +116,58 @@ const surfaceNoise = `
   }
 `;
 
+export function electronCloud(group) {
+  const cloud = new THREE.Group();
+  group.add(cloud);
+  const random = randomSeed(131);
+  const samples = Array.from({ length: 2350 }, (_, i) => {
+    const angle = random() * TAU;
+    const height = 2 * random() - 1;
+    const inner = i < 520;
+    const spread = inner ? .24 + .78 * random() ** .75 : .68 + 1.64 * random() ** 1.45;
+    const horizontal = Math.sqrt(1 - height * height) * spread;
+    return [horizontal * Math.cos(angle), height * spread, horizontal * Math.sin(angle),
+      inner ? 0xb077ff : i % 7 ? micro.cyan : 0x6292ff, .016 + random() ** 2 * .049,
+      .19 + random() * .48];
+  });
+  lightPoints(cloud, samples, .71);
+
+  const fog = document.createElement('canvas');
+  fog.width = fog.height = 128;
+  const paint = fog.getContext('2d');
+  const fade = paint.createRadialGradient(64, 64, 0, 64, 64, 62);
+  fade.addColorStop(0, '#fff');
+  fade.addColorStop(.28, '#ffffffad');
+  fade.addColorStop(.55, '#ffffff40');
+  fade.addColorStop(.80, '#ffffff0b');
+  fade.addColorStop(1, '#fff0');
+  paint.fillStyle = fade;
+  paint.fillRect(0, 0, fog.width, fog.height);
+  const map = new THREE.CanvasTexture(fog);
+  const mistMaterials = [
+    new THREE.SpriteMaterial({ map, color: 0x9c58fd, opacity: .085, depthWrite: false, blending: THREE.AdditiveBlending }),
+    new THREE.SpriteMaterial({ map, color: 0x377cff, opacity: .095, depthWrite: false, blending: THREE.AdditiveBlending }),
+    new THREE.SpriteMaterial({ map, color: 0x15dae6, opacity: .10, depthWrite: false, blending: THREE.AdditiveBlending }),
+  ];
+  // Overlapping soft sprites give the haze depth, with each sprite fading out on every side.
+  for (let i = 0; i < 30; i++) {
+    const inner = i < 8;
+    const angle = i * 2.399963;
+    const height = 1 - 2 * (inner ? (i + .5) / 8 : (i - 8 + .5) / 22);
+    const radius = inner ? .34 + random() * .30 : .66 + random() * 1.05;
+    const horizontal = Math.sqrt(1 - height * height) * radius;
+    const puff = new THREE.Sprite(mistMaterials[inner ? 0 : 1 + i % 2]);
+    const size = inner ? 1.6 + random() * .62 : 1.9 + random() * 1.03;
+    puff.position.set(horizontal * Math.cos(angle), height * radius, horizontal * Math.sin(angle));
+    puff.scale.set(size, size, 1);
+    cloud.add(puff);
+  }
+  return elapsed => {
+    cloud.rotation.y = elapsed * .060;
+    cloud.rotation.z = Math.sin(elapsed * .16) * .13;
+  };
+}
+
 export function sunSurface() {
   return new THREE.ShaderMaterial({
     vertexShader: `

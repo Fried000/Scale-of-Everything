@@ -2,12 +2,13 @@ import { createWorld, makeModels } from './scenes.js';
 import { cellLab, humanLab } from './matter-labs.js';
 import { chemistryLab } from './chemistry-lab.js';
 import { earthLab, expansionLab, orbitalLab } from './space-labs.js';
-import { createLabPanel } from './lab-panel.js';
+import { createLabPanel, labSceneMode } from './lab-panel.js';
+import { bondlightName } from './bondlight.js';
 import { structureModels, structureNotes } from './structure.js';
 
 const stops = [
   { name: 'Atom', icon: 'atom', category: 'ATOMIC SCALE', factor: '1', power: -10,
-    description: 'A tiny nucleus sits inside a much larger electron cloud. This sketch shows the parts of an atom.' },
+    description: 'A cloud of probability surrounds the lithium nucleus. Brighter areas show where electrons are more likely to be found.' },
   { name: 'Cell', icon: 'cell', category: 'MICROSCOPIC SCALE', factor: '2', power: -5,
     description: 'A typical animal cell is about 20 micrometers across. Its membrane holds the nucleus and other organelles.' },
   { name: 'Human', icon: 'human', category: 'HUMAN SCALE', factor: '1.7', power: 0,
@@ -49,7 +50,7 @@ const stage = document.querySelector('.stage');
 const narrow = matchMedia('(max-width: 680px)');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const labFactories = [chemistryLab, cellLab, humanLab, earthLab, orbitalLab, () => orbitalLab(true), expansionLab];
-const labNames = ['Chemistry Workbench', 'Membrane Lab', 'Free-Fall Lab', 'Daylight Lab', 'Gravity Sandbox', 'Galaxy Orbit Lab', 'Expansion Lab'];
+const labNames = [bondlightName, 'Membrane Lab', 'Free-Fall Lab', 'Daylight Lab', 'Gravity Sandbox', 'Galaxy Orbit Lab', 'Expansion Lab'];
 const sessions = new Map();
 const panel = createLabPanel(ui);
 const measures = stops.map(({factor, power}) => power + Math.log10(Number(factor)));
@@ -101,7 +102,8 @@ function updateStructure() {
   ui['structure-button'].setAttribute('aria-pressed', String(showStructure));
   ui['structure-caption'].hidden = inLab || note === undefined;
   ui['structure-caption'].textContent = structureNotes[note] ?? '';
-  ui['scene-mode'].textContent = inLab ? 'SIMULATION' : note === undefined ? '3D VIEW' : 'BUILDING BLOCKS';
+  ui['scene-mode'].textContent = inLab ? labSceneMode(sessions.get(index)?.lab)
+    : note === undefined ? '3D VIEW' : 'BUILDING BLOCKS';
   ui.viewport.setAttribute('aria-label', inLab ? labNames[index] + ' interactive scene'
     : note === undefined ? '3D model of ' + stops[index].name : 'Building blocks of ' + stops[note].name);
 }
@@ -117,7 +119,6 @@ function makeSession() {
 function setMode(lab) {
   if (inLab) sessions.get(index).lab.cancel?.();
   pointer = undefined;
-  ui.viewport.dataset.inspect = 'false';
   inLab = lab;
   transition = null;
   stage.classList.toggle('is-lab', lab);
@@ -129,6 +130,7 @@ function setMode(lab) {
     panel.mount(session);
     swapModel(session.lab);
   } else {
+    panel.hideDiagram();
     displayed = index;
     swapModel(showStructure ? structureModels[index] : makeModels[index]);
   }
@@ -287,30 +289,13 @@ document.querySelector('.workspace').addEventListener('wheel', (event) => {
 }, { passive: false });
 
 function pickLabPoint(event) {
-  return world?.pick(visibleModel.group, event.clientX, event.clientY, visibleModel.pickTargets);
+  return world?.pick(visibleModel.group, event.clientX, event.clientY);
 }
-
-const atomDragType = 'application/x-scale-lab-atom';
-ui.viewport.addEventListener('dragover', event => {
-  if (!inLab || !visibleModel.drop || visibleModel.particleMode || visibleModel.inspecting
-    || !event.dataTransfer.types.includes(atomDragType)) return;
-  event.preventDefault();
-  event.dataTransfer.dropEffect = 'copy';
-});
-ui.viewport.addEventListener('drop', event => {
-  if (!inLab || !visibleModel.drop || !event.dataTransfer.types.includes(atomDragType)) return;
-  event.preventDefault();
-  const point = pickLabPoint(event);
-  if (!point) return;
-  visibleModel.drop(event.dataTransfer.getData(atomDragType), point);
-  visibleModel.draw();
-  panel.refresh();
-});
 
 ui.viewport.addEventListener('pointerdown', (event) => {
   if (!event.isPrimary || event.button !== 0) return;
   pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY };
-  if (inLab && !visibleModel.inspecting) {
+  if (inLab) {
     pointer.origin = pickLabPoint(event);
     if (pointer.origin) visibleModel.begin?.(pointer.origin);
   }
@@ -318,7 +303,7 @@ ui.viewport.addEventListener('pointerdown', (event) => {
 });
 ui.viewport.addEventListener('pointermove', (event) => {
   if (pointer?.id !== event.pointerId) return;
-  if (inLab && !visibleModel.inspecting) {
+  if (inLab) {
     if (pointer.origin && Math.hypot(event.clientX - pointer.startX, event.clientY - pointer.startY) > 5) {
       const end = pickLabPoint(event);
       if (end) visibleModel.preview?.(pointer.origin, end);
@@ -326,10 +311,8 @@ ui.viewport.addEventListener('pointermove', (event) => {
     return;
   }
   rotation.y += (event.clientX - pointer.x) * .009;
-  if (inLab) rotation.y = Math.max(-.8, Math.min(.8, rotation.y));
-  if (event.pointerType !== 'touch' || inLab) {
-    const limit = inLab ? .65 : 1;
-    rotation.x = Math.max(-limit, Math.min(limit, rotation.x + (event.clientY - pointer.y) * .008));
+  if (event.pointerType !== 'touch') {
+    rotation.x = Math.max(-1, Math.min(1, rotation.x + (event.clientY - pointer.y) * .008));
   }
   pointer.x = event.clientX;
   pointer.y = event.clientY;
@@ -341,7 +324,7 @@ ui.viewport.addEventListener('pointerup', (event) => {
   if (inLab && pointer.origin) {
     const end = pickLabPoint(event);
     if (end) {
-      visibleModel.gesture({ start: pointer.origin, end, drag: Math.hypot(dx, dy) > 6 });
+      visibleModel.gesture?.({ start: pointer.origin, end, drag: Math.hypot(dx, dy) > 6 });
       visibleModel.draw();
       panel.refresh();
     }
@@ -403,10 +386,8 @@ function animate(now) {
     visibleModel.update?.(motionTime);
   }
   if (world) {
-    const workbench = inLab && Boolean(visibleModel.setParticleMode);
-    const viewRotation = workbench && visibleModel.particleMode ? { x: 0, y: 0 } : rotation;
-    visibleModel.group.rotation.set(viewRotation.x, viewRotation.y + (inLab ? 0 : Math.sin(motionTime * .35) * .20), 0);
-    world.frame(visibleModel.group, zoom, inLab, narrow.matches, workbench, index, motionTime);
+    visibleModel.group.rotation.set(rotation.x, rotation.y + (inLab ? 0 : Math.sin(motionTime * .35) * .20), 0);
+    world.frame(visibleModel.group, zoom, inLab, narrow.matches, index, motionTime);
     world.render();
   }
   requestAnimationFrame(animate);

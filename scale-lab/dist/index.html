@@ -18,13 +18,21 @@
     <div class="workspace">
       <section class="stage" aria-label="Interactive 3D scene" tabindex="0">
         <div id="viewport" role="img" aria-label="3D atom model"></div>
+        <section class="lewis-view" id="lewis-view" aria-labelledby="lewis-title" hidden>
+          <div class="reaction-phase" data-reaction-phase hidden></div>
+          <canvas role="img"></canvas>
+          <div class="lewis-caption">
+            <span data-lewis-formula aria-hidden="true"></span>
+            <h3 id="lewis-title"></h3>
+          </div>
+        </section>
         <div class="stage-top"><span class="live"><i></i><span id="scene-mode">3D VIEW</span></span></div>
         <div class="stage-copy" id="stage-copy" aria-live="polite">
           <p id="category">ATOMIC SCALE</p>
           <h1 id="object-name">Atom</h1>
           <div id="size">≈ 1 × 10<sup>−10</sup> m</div>
-          <p id="object-description">Atoms are the building blocks of ordinary matter. A tiny nucleus sits inside a much larger electron cloud.</p>
-          <button class="primary" id="open-lab"><span data-icon="flask"></span><span id="open-lab-label">Open Chemistry Workbench</span></button>
+          <p id="object-description">A cloud of probability surrounds the lithium nucleus. Brighter areas show where electrons are more likely to be found.</p>
+          <button class="primary" id="open-lab"><span data-icon="flask"></span><span id="open-lab-label">Open Bondlight</span></button>
         </div>
         <p id="structure-caption" hidden></p>
         <section id="lab" class="lab" aria-labelledby="lab-title" hidden>

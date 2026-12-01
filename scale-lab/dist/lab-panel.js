@@ -1,4 +1,5 @@
 import { mountChemistry } from './chemistry-panel.js';
+import { createLewisView } from './lewis-view.js';
 
 const node = (tag, className, text) => {
   const element = document.createElement(tag);
@@ -106,7 +107,19 @@ function createGraph() {
   }};
 }
 
+export function labSceneMode(lab) {
+  const diagram = lab?.assistant?.answer.diagram;
+  if (!diagram) return 'SIMULATION';
+  if (diagram.kind === 'material') return diagram.detail;
+  if (diagram.kind === 'element') return 'ELEMENT';
+  if (diagram.kind === 'electron-cloud') return 'ELECTRON CLOUD';
+  if (diagram.kind === 'color-change') return 'COLOR CHANGE';
+  return diagram.kind === 'nuclear' ? 'NUCLEAR DECAY' : diagram.kind === 'reaction' ? 'REACTION'
+    : diagram.kind === 'structure' ? '2D STRUCTURE' : 'LEWIS DIAGRAM';
+}
+
 export function createLabPanel(ui) {
+  const lewis = createLewisView(ui['lewis-view']);
   let session;
   let controls;
   let lastUpdate = -1;
@@ -114,10 +127,18 @@ export function createLabPanel(ui) {
   let rows = [];
   let lastGraph;
   let custom;
+  let visible = false;
   function refresh(sync = false) {
+    if (!visible) return;
     if (sync) controls.forEach(control => control.sync());
     custom?.refresh?.();
-    ui.viewport.dataset.inspect = String(Boolean(session.lab.inspecting));
+    const { lab } = session;
+    lewis.show(lab.assistant?.answer ?? null);
+    ui['scene-mode'].textContent = labSceneMode(lab);
+    ui.reset.hidden = Boolean(lab.assistant);
+    const diagram = lab.assistant?.answer.diagram;
+    ui['lab-simplification'].textContent = diagram?.kind === 'nuclear' ? 'This animation illustrates one decay event. Playback time is schematic.'
+      : lab.simplification;
     const metrics = session.lab.metrics();
     metrics.forEach(([label, value], i) => {
       if (!rows[i]) {
@@ -144,33 +165,34 @@ export function createLabPanel(ui) {
   return {
     mount(active) {
       session = active;
+      visible = true;
       lastUpdate = -1;
       lastGraph = undefined;
       rows = [];
       const { lab } = active;
-      const chemistry = Boolean(lab.setParticleMode);
-      const workbench = chemistry && !lab.particleMode;
+      const chemistry = Boolean(lab.assistant);
       ui.lab.classList.toggle('is-chemistry', chemistry);
-      ui['lab-title'].textContent = lab.particleMode ? 'Particle Editor' : lab.name;
-      ui['lab-instructions'].textContent = lab.particleMode ? 'Use the counters or tap the model to edit particles.' : lab.hint;
-      ui['lab-simplification'].textContent = lab.particleMode ? lab.particleNote : lab.simplification;
-      ui['lab-measurement-head'].hidden = workbench;
-      ui['lab-metrics'].hidden = workbench;
-      ui.pause.hidden = workbench;
-      ui.step.hidden = workbench;
+      ui['lab-title'].textContent = lab.name;
+      ui['lab-instructions'].textContent = lab.hint;
+      ui['lab-instructions'].hidden = chemistry;
+      ui['lab-simplification'].hidden = chemistry;
+      ui['lab-measurement-head'].hidden = chemistry;
+      ui['lab-metrics'].hidden = chemistry;
+      ui.pause.hidden = chemistry;
+      ui.step.hidden = chemistry;
       ui['lab-custom'].replaceChildren();
       ui['lab-custom'].hidden = !chemistry;
       const commit = action => {
-        action();
-        lab.draw();
-        refresh(true);
+        const update = () => {
+          if (!visible || session !== active) return;
+          lab.draw();
+          refresh(true);
+        };
+        const pending = action();
+        update();
+        pending?.then?.(update);
       };
-      custom = chemistry ? mountChemistry(lab, ui['lab-custom'], commit, () => {
-        lab.setParticleMode(!lab.particleMode);
-        lab.draw();
-        this.mount(active);
-        custom.editor.focus();
-      }) : undefined;
+      custom = chemistry ? mountChemistry(lab, ui['lab-custom'], commit) : undefined;
       ui['lab-metrics'].replaceChildren();
       chart = active.lab.graph ? createGraph() : null;
       ui['lab-chart'].replaceChildren(...(chart ? [chart.wrap] : []));
@@ -178,6 +200,7 @@ export function createLabPanel(ui) {
       ui['lab-fields'].replaceChildren(...controls.map(control => control.block));
       this.refresh();
     },
+    hideDiagram() { visible = false; lewis.show(null); },
     refresh() {
       ui.pause.lastElementChild.textContent = session.paused ? 'Resume' : 'Pause';
       ui.pause.dataset.paused = session.paused;

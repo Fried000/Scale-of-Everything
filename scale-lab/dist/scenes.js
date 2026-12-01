@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.min.js';
-import { TAU, lightPoints, micro, particleField, planetSurface, pointViewport, randomSeed, starField, sunSurface } from './visuals.js';
+import { TAU, electronCloud, lightPoints, micro, particleField, planetSurface, pointViewport, randomSeed, starField, sunSurface } from './visuals.js';
 import { humanCellLocations } from './structure.js';
 
 const sphereGeometry = new THREE.SphereGeometry(1, 40, 28);
@@ -59,54 +59,16 @@ function points(group, positions, colors, size, opacity = 1) {
 }
 
 function atom(group) {
-  const random = randomSeed(131);
-  glow(group, micro.pink, 2.5, 0, 0, -.23, .33);
-  glow(group, micro.cyan, 5.4, 0, 0, -.85, .16);
-  const nucleus = [];
-  for (let i = 0; i < 126; i++) {
-    const a = i * 2.4;
-    const y = (i / 125 - .5) * .78;
-    const r = Math.sqrt(Math.max(0, .16 - y * y)) * (.52 + random() * .55);
-    nucleus.push([r * Math.cos(a), y, r * Math.sin(a), i % 6 ? micro.pink : 0xffb1fc, .055 + random() * .11]);
-  }
-  lightPoints(group, nucleus);
-  const electrons = [];
-  for (let i = 0; i < 3; i++) {
-    const orbital = new THREE.Group();
-    orbital.rotation.set(.56 - i * .55, i * .46 - .42, i * Math.PI / 3 - .23);
-    group.add(orbital);
-    const orbitDots = [];
-    for (let j = 0; j < 81; j++) {
-      const a = j * TAU / 81 + i * .22;
-      const spread = .94 + random() * .13;
-      orbitDots.push([Math.cos(a) * 2.35 * spread, Math.sin(a) * .89 * spread, (random() - .5) * .15,
-        j % 13 === 0 ? micro.lime : i === 1 ? micro.aqua : micro.cyan, .042 + random() * .10, .37 + random() * .63]);
-    }
-    lightPoints(orbital, orbitDots);
-    const electron = new THREE.Group();
-    orbital.add(electron);
-    const color = i === 1 ? micro.cyan : micro.lime;
-    lightPoints(electron, Array.from({length: 8}, (_, j) => {
-      const angle = j * TAU / 8;
-      return [Math.cos(angle) * .105, Math.sin(angle) * .105, (random() - .5) * .12, color, .14 + random() * .06];
-    }));
-    glow(electron, color, .96, 0, 0, -.10, .54);
-    electrons.push(electron);
-  }
-  const cloud = [];
-  for (let i = 0; i < 515; i++) {
-    const a = random() * TAU;
-    const y = random() * 2 - 1;
-    const r = .44 + random() ** 2.1 * 1.82;
-    const planar = Math.sqrt(1 - y * y) * r;
-    cloud.push([planar * Math.cos(a), y * r, planar * Math.sin(a), i % 11 ? micro.cyan : micro.lime,
-      .018 + random() * .045, .12 + random() * .64]);
-  }
-  lightPoints(group, cloud, .80);
-  return (t) => electrons.forEach((electron, i) => {
-    const angle = t * (.38 + .17 * i) + [2.0, 4.6, .32][i];
-    electron.position.set(2.35 * Math.cos(angle), .88 * Math.sin(angle), 0);
+  const nucleons = [
+    [-.21, .10, .14], [.06, .25, .04], [.09, -.18, .17],
+    [.26, .03, .00], [-.03, .06, -.23], [-.23, -.17, -.05], [-.03, -.09, .28],
+  ];
+  nucleons.forEach(([x, y, z], i) => {
+    const color = i < 3 ? 0xff42ad : 0xae66ff;
+    sphere(group, .174, color, x, y, z, { emissive: color, emissiveIntensity: .43, roughness: .44 });
   });
+  glow(group, micro.pink, 2.02, 0, 0, -.55, .46);
+  return electronCloud(group);
 }
 
 function cell(group) {
@@ -358,36 +320,25 @@ export function createWorld(container) {
   return {
     scene,
     render() { renderer.render(scene, camera); },
-    pick(group, clientX, clientY, targets) {
+    pick(group, clientX, clientY) {
       const rect = container.getBoundingClientRect();
       const cursor = new THREE.Vector2((clientX - rect.left) / rect.width * 2 - 1,
         (rect.top - clientY) / rect.height * 2 + 1);
       raycaster.setFromCamera(cursor, camera);
-      if (!targets) {
-        const intersection = raycaster.ray.intersectPlane(interactionPlane, new THREE.Vector3());
-        return intersection ? group.worldToLocal(intersection) : null;
-      }
-      group.updateWorldMatrix(true, true);
-      const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(group.getWorldQuaternion(new THREE.Quaternion()));
-      const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, group.getWorldPosition(new THREE.Vector3()));
-      const intersection = raycaster.ray.intersectPlane(plane, new THREE.Vector3());
-      if (!intersection) return null;
-      const point = group.worldToLocal(intersection);
-      point.atomId = raycaster.intersectObjects(targets, false)[0]?.object.userData.atomId;
-      return point;
+      const intersection = raycaster.ray.intersectPlane(interactionPlane, new THREE.Vector3());
+      return intersection ? group.worldToLocal(intersection) : null;
     },
-    frame(group, zoom, isLab, narrow, centered, stop, time) {
+    frame(group, zoom, isLab, narrow, stop, time) {
       const closeUp = stop < 3;
       matter.visible = closeUp;
       cosmos.visible = !closeUp;
-      particles.material.uniforms.opacity.value = isLab ? .25 : .82;
+      particles.material.uniforms.opacity.value = isLab ? .25 : stop === 0 ? .42 : .82;
       matter.rotation.z = Math.sin(time * .12) * .044;
       matter.position.x = Math.sin(time * .16) * .57;
-      const x = narrow || centered ? 0 : Math.min(isLab ? 2.6 : 1.45, aspect * (isLab ? 1.40 : .79));
+      const x = narrow ? 0 : Math.min(isLab ? 2.6 : 1.45, aspect * (isLab ? 1.40 : .79));
       const y = isLab ? 0 : narrow ? 1.39 : .36;
-      const scale = centered ? Math.min(1.27, aspect * 1.12)
-        : narrow ? Math.min(isLab ? 1.24 : 1.03, aspect * (stop === 4 ? 1.0 : 1.23))
-          : Math.min(isLab ? 1.32 : 1.50, aspect * (stop === 4 ? .96 : 1.14));
+      const scale = narrow ? Math.min(isLab ? 1.24 : 1.03, aspect * (stop === 4 ? 1.0 : 1.23))
+        : Math.min(isLab ? 1.32 : 1.50, aspect * (stop === 4 ? .96 : 1.14));
       group.position.set(x, y, 0);
       group.scale.setScalar(scale * zoom);
     },
